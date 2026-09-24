@@ -225,9 +225,7 @@ def ensure_demo_photo_meters(session: Session) -> None:
         cold.serial_number = "03 6015206"
         cold.location = "Vannas istaba · zils korpuss"
     if hot:
-        # The last digit on the red meter is not legible in the supplied photo.
-        # Keep the uncertainty visible instead of inventing a serial number.
-        hot.serial_number = "06 501?87"
+        hot.serial_number = "06 5032991"
         hot.location = "Vannas istaba · sarkans korpuss"
     if cold or hot:
         session.commit()
