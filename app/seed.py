@@ -79,6 +79,7 @@ def seed_demo(reset: bool = False) -> None:
         ).first()
         if org and not reset:
             ensure_demo_photo_meters(session)
+            ensure_demo_houses(session, org, types)
             return
 
         # --- Организация (управляющий) ------------------------------------ #
@@ -179,6 +180,7 @@ def seed_demo(reset: bool = False) -> None:
         # --- Реалистичная квартира по образцу реального счёта -------------- #
         ensure_realistic_apartment(session, org, building, types)
         ensure_demo_photo_meters(session)
+        ensure_demo_houses(session, org, types)
 
         # --- Управляющий и суперадмин ------------------------------------- #
         session.add(User(
@@ -369,6 +371,93 @@ def ensure_demo_extras() -> None:
         types = {mt.code: mt for mt in session.exec(select(MeterType)).all()}
         if "cold_water" in types and "hot_water" in types:
             ensure_realistic_apartment(session, org, building, types)
+            ensure_demo_houses(session, org, types)
+
+
+def ensure_demo_houses(
+    session: Session,
+    org: Organization,
+    types: dict[str, MeterType],
+) -> None:
+    """Создаёт отдельный набор для демонстрации массового учёта.
+
+    В наборе пять домов по десять квартир, а в каждой квартире два счётчика
+    холодной и два счётчика горячей воды. Объекты имеют стабильные
+    ``external_id``, поэтому функция безопасна при каждом старте приложения и
+    дополняет только отсутствующие дома, квартиры и счётчики.
+    """
+    for house_number in range(1, 6):
+        external_id = f"DEMO-HOUSE-{house_number}"
+        building = session.exec(
+            select(Building).where(
+                Building.organization_id == org.id,
+                Building.external_id == external_id,
+            )
+        ).first()
+        if not building:
+            building = Building(
+                organization_id=org.id,
+                name=f"Demo māja {house_number}",
+                address=f"Demo iela {house_number}, Rīga",
+                external_id=external_id,
+            )
+            session.add(building)
+            session.commit()
+            session.refresh(building)
+
+        for apartment_number in range(1, 11):
+            unit_external_id = f"{external_id}-UNIT-{apartment_number:02d}"
+            unit = session.exec(
+                select(Unit).where(Unit.external_id == unit_external_id)
+            ).first()
+            if not unit:
+                unit = Unit(
+                    building_id=building.id,
+                    number=str(apartment_number),
+                    account_number=(
+                        f"DEMO-{house_number:02d}-{apartment_number:02d}"
+                    ),
+                    area_m2=48.0,
+                    residents_count=2,
+                    external_id=unit_external_id,
+                )
+                session.add(unit)
+                session.commit()
+                session.refresh(unit)
+
+            for meter_index, type_code in (
+                (1, "cold_water"),
+                (2, "cold_water"),
+                (1, "hot_water"),
+                (2, "hot_water"),
+            ):
+                meter_external_id = (
+                    f"{unit_external_id}-"
+                    f"{'CW' if type_code == 'cold_water' else 'HW'}-{meter_index}"
+                )
+                exists = session.exec(
+                    select(Meter).where(
+                        Meter.external_id == meter_external_id,
+                        Meter.unit_id == unit.id,
+                    )
+                ).first()
+                if exists:
+                    continue
+                session.add(
+                    Meter(
+                        unit_id=unit.id,
+                        meter_type_id=types[type_code].id,
+                        serial_number=(
+                            f"D{house_number:02d}{apartment_number:02d}"
+                            f"{'C' if type_code == 'cold_water' else 'H'}{meter_index}"
+                        ),
+                        location="Vannas istaba",
+                        initial_value=0.0,
+                        external_id=meter_external_id,
+                        verification_due=date.today() + timedelta(days=400),
+                    )
+                )
+            session.commit()
 
 
 if __name__ == "__main__":

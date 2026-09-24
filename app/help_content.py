@@ -70,7 +70,7 @@ GUIDES = {
         ],
     },
     "manager": {
-        "icon": "🧑‍💼",
+        "icon": "M",
         "title": {"lv": "Apsaimniekotājam: panelis un sinhronizācija",
                   "ru": "Управляющему: панель и синхронизация",
                   "en": "For managers: dashboard and sync"},
