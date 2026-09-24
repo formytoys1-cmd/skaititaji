@@ -255,20 +255,31 @@ def ensure_realistic_apartment(
         session.commit()
         session.refresh(real_unit)
 
-    # Реальные серийные номера и начальные показания со счёта (m³)
-    # (серийник, начальное значение, тип, месячный шаг расхода)
+    # Данные из бумажной формы/фото счётчиков. Показания относятся к 01.09.26.
+    # Полный номер первого ХВС берём с фотографии; в бумажной форме он сокращён.
     spec = (
-        [("015206", 356.1, "cold_water", 3.4), ("104928", 644.0, "cold_water", 3.4),
-         ("724228", 501.5, "cold_water", 3.4), ("797483", 164.2, "cold_water", 3.4)]
-        + [("083997", 312.9, "hot_water", 2.1), ("143182", 389.1, "hot_water", 2.1),
-           ("514058", 636.0, "hot_water", 2.1), ("252036", 239.6, "hot_water", 2.1)]
+        [("03 6015206", 356.1, "cold_water", 3.4, 358.0),
+         ("104928", 644.0, "cold_water", 3.4, 641.11),
+         ("724228", 501.5, "cold_water", 3.4, 516.411),
+         ("797483", 164.2, "cold_water", 3.4, 162.241)]
+        + [("083997", 312.9, "hot_water", 2.1, 316.0),
+           ("143182", 389.1, "hot_water", 2.1, 385.079),
+           ("514058", 636.0, "hot_water", 2.1, 645.9),
+           ("252036", 239.6, "hot_water", 2.1, 262.0)]
     )
     ver = date(2029, 3, 18)  # dēr.līdz 18.03.29 со счёта
-    for sn, base, tcode, step in spec:
+    for sn, base, tcode, step, form_value in spec:
         mtr = session.exec(
             select(Meter).where(Meter.serial_number == sn,
                                 Meter.unit_id == real_unit.id)
         ).first()
+        if not mtr and sn == "03 6015206":
+            mtr = session.exec(
+                select(Meter).where(
+                    Meter.serial_number == "015206",
+                    Meter.unit_id == real_unit.id,
+                )
+            ).first()
         if not mtr:
             mtr = Meter(
                 unit_id=real_unit.id, meter_type_id=types[tcode].id,
@@ -277,6 +288,9 @@ def ensure_realistic_apartment(
             session.add(mtr)
             session.commit()
             session.refresh(mtr)
+        elif mtr.serial_number != sn:
+            mtr.serial_number = sn
+            session.commit()
 
         # До-заполнение истории за 6 периодов, если её ещё нет
         has_readings = session.exec(
@@ -293,6 +307,26 @@ def ensure_realistic_apartment(
                     reading_date=date.today() - timedelta(days=30 * m),
                     source=ReadingSource.WEB, status=ReadingStatus.SYNCED,
                 ))
+            session.commit()
+
+        current = session.exec(
+            select(Reading).where(
+                Reading.meter_id == mtr.id, Reading.period == _period(0)
+            )
+        ).first()
+        if not current:
+            previous = session.exec(
+                select(Reading)
+                .where(Reading.meter_id == mtr.id)
+                .order_by(Reading.reading_date.desc(), Reading.id.desc())
+            ).first()
+            previous_value = previous.value if previous else mtr.initial_value
+            session.add(Reading(
+                meter_id=mtr.id, period=_period(0), value=form_value,
+                consumption=round(form_value - previous_value, 3),
+                reading_date=date(2026, 9, 1),
+                source=ReadingSource.WEB, status=ReadingStatus.SYNCED,
+            ))
             session.commit()
 
     existing_res = session.exec(
