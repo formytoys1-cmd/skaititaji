@@ -46,6 +46,13 @@ def test_landing_page_renders(client):
     assert "text/html" in r.headers["content-type"]
 
 
+def test_manager_demo_control_is_visible(client):
+    login = client.get("/login?demo=manager")
+    assert login.status_code == 200
+    assert "manager@demo.lv" in login.text
+    assert 'class="inline-flex w-6 h-6 mr-1' in login.text
+
+
 def test_unknown_api_route_is_404_json(client):
     r = client.get("/api/does-not-exist")
     assert r.status_code == 404

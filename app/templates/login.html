@@ -38,7 +38,8 @@
           ⚙️ {{ t('login.role_admin') }} — <code>admin@demo.lv</code></button>
         <button type="button" onclick="fillLogin('manager@demo.lv')"
           class="text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-brand hover:bg-slate-50 text-sm">
-          🧑‍💼 {{ t('login.role_manager') }} — <code>manager@demo.lv</code></button>
+          <span aria-hidden="true" class="inline-flex w-6 h-6 mr-1 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-700">M</span>
+          {{ t('login.role_manager') }} — <code>manager@demo.lv</code></button>
         <button type="button" onclick="fillLogin('resident@demo.lv')"
           class="text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-brand hover:bg-slate-50 text-sm">
           🏠 {{ t('login.role_resident') }} — <code>resident@demo.lv</code></button>
