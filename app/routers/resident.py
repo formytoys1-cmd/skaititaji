@@ -220,6 +220,14 @@ async def recognize_from_photos(
                 data=data,
                 content_type=content_type or "application/octet-stream",
             )
+            if ocr.value is None and not ocr.warning:
+                ocr = PhotoOCRResult(
+                    value=None,
+                    candidates=ocr.candidates,
+                    raw_text=ocr.raw_text,
+                    provider=ocr.provider,
+                    warning=i18n_t(lang, "res.photo_low_quality"),
+                )
         except PhotoOCRError as exc:
             ocr = PhotoOCRResult(
                 value=None,

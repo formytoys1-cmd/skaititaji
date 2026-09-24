@@ -78,3 +78,23 @@ def test_photo_recognition_confirm_saves_reading(client, engine, monkeypatch):
             )
         ).first()
         assert reading is not None
+
+
+def test_photo_without_recognized_digits_requests_retake(client, monkeypatch):
+    csrf = _csrf(client)
+    _login_resident(client, csrf)
+
+    async def _fake_ocr(*, filename: str, data: bytes, content_type: str):
+        return PhotoOCRResult(
+            value=None, candidates=[], raw_text="", provider="test", warning=None
+        )
+
+    monkeypatch.setattr("app.routers.resident.recognize_meter_photo", _fake_ocr)
+    response = client.post(
+        "/dzivoklis/photo/recognize",
+        data={"csrf_token": csrf},
+        files=[("photos", ("blurry.jpg", b"fake-image", "image/jpeg"))],
+    )
+
+    assert response.status_code == 200
+    assert "Attēls ir neskaidrs" in response.text

@@ -328,6 +328,11 @@ T: dict[str, dict[str, str]] = {
         "en": "You can upload at most {max_files} photos at once.",
     },
     "res.photo_not_image": {"lv": "Fails nav attēls.", "ru": "Файл не является изображением.", "en": "File is not an image."},
+    "res.photo_low_quality": {
+        "lv": "Attēls ir neskaidrs vai skaitītāja cipari nav salasāmi. Lūdzu, nofotografējiet tuvāk, labā apgaismojumā un bez atspīduma.",
+        "ru": "Фото получилось нечётким или цифры счётчика не читаются. Переснимите ближе, при хорошем освещении и без бликов.",
+        "en": "The photo is blurry or the meter digits are not readable. Retake it closer, in good light and without glare.",
+    },
     "res.photo_too_large": {
         "lv": "Bilde ir pārāk liela (maks. {max_mb} MB).",
         "ru": "Фото слишком большое (макс. {max_mb} МБ).",

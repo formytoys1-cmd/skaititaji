@@ -84,7 +84,9 @@
         {% for m in card.meters %}
         <div class="p-5 flex items-center gap-4 flex-wrap">
           <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl"
-               style="background: {{ m.type.color }}18;">{{ m.type.icon }}</div>
+               style="background: {{ m.type.color }}18; color: {{ m.type.color }};">
+            <span class="font-bold" aria-hidden="true">{{ 'Х' if m.type.code == 'cold_water' else 'Г' if m.type.code == 'hot_water' else m.type.icon }}</span>
+          </div>
           <div class="flex-1 min-w-[140px]">
             <div class="font-medium">{{ meter_name(m.type) }}</div>
             <div class="text-xs text-slate-600">Nr. {{ m.meter.serial_number }}

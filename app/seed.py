@@ -78,6 +78,7 @@ def seed_demo(reset: bool = False) -> None:
             select(Organization).where(Organization.slug == "demo-nams")
         ).first()
         if org and not reset:
+            ensure_demo_photo_meters(session)
             return
 
         # --- Организация (управляющий) ------------------------------------ #
@@ -177,6 +178,7 @@ def seed_demo(reset: bool = False) -> None:
 
         # --- Реалистичная квартира по образцу реального счёта -------------- #
         ensure_realistic_apartment(session, org, building, types)
+        ensure_demo_photo_meters(session)
 
         # --- Управляющий и суперадмин ------------------------------------- #
         session.add(User(
@@ -193,6 +195,39 @@ def seed_demo(reset: bool = False) -> None:
             role=UserRole.SUPERADMIN, locale="lv",
             is_verified=True,
         ))
+        session.commit()
+
+
+def ensure_demo_photo_meters(session: Session) -> None:
+    """Keeps the primary demo apartment aligned with the supplied meter photos."""
+    resident = session.exec(
+        select(User).where(User.email == "resident@demo.lv")
+    ).first()
+    if not resident:
+        return
+    link = session.exec(
+        select(UnitResident).where(UnitResident.user_id == resident.id)
+    ).first()
+    if not link:
+        return
+    meters = session.exec(
+        select(Meter).where(Meter.unit_id == link.unit_id)
+    ).all()
+    cold = next(
+        (m for m in meters if m.meter_type and m.meter_type.code == "cold_water"),
+        None,
+    )
+    hot = next(
+        (m for m in meters if m.meter_type and m.meter_type.code == "hot_water"),
+        None,
+    )
+    if cold:
+        cold.serial_number = "03 6015206"
+        cold.location = "Vannas istaba · zils korpuss"
+    if hot:
+        hot.serial_number = "06 501087"
+        hot.location = "Vannas istaba · sarkans korpuss"
+    if cold or hot:
         session.commit()
 
 
