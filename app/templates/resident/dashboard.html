@@ -90,6 +90,9 @@
           <div class="flex-1 min-w-[140px]">
             <div class="font-medium">{{ meter_name(m.type) }}</div>
             <div class="text-xs text-slate-600">Nr. {{ m.meter.serial_number }}
+              {% if '?' in m.meter.serial_number %}
+                <span class="text-amber-700">({{ t('res.serial_photo_unclear') }})</span>
+              {% endif %}
               {% if m.meter.location %}· {{ m.meter.location }}{% endif %}</div>
             {% if m.meter.verification_due %}
               {% set days_left = (m.meter.verification_due - today).days %}

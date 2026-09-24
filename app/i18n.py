@@ -333,6 +333,11 @@ T: dict[str, dict[str, str]] = {
         "ru": "Фото получилось нечётким или цифры счётчика не читаются. Переснимите ближе, при хорошем освещении и без бликов.",
         "en": "The photo is blurry or the meter digits are not readable. Retake it closer, in good light and without glare.",
     },
+    "res.serial_photo_unclear": {
+        "lv": "Numurs fotoattēlā nav pilnībā salasāms — pārbaudiet pirms iesniegšanas.",
+        "ru": "Номер на фотографии читается не полностью — проверьте его перед отправкой.",
+        "en": "The number in the photo is not fully readable — verify it before submitting.",
+    },
     "res.photo_too_large": {
         "lv": "Bilde ir pārāk liela (maks. {max_mb} MB).",
         "ru": "Фото слишком большое (макс. {max_mb} МБ).",
