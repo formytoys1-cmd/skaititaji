@@ -2,7 +2,7 @@
 """Монитор актуальности справки и работоспособности QR/демо.
 
 Проверяет то, что обещано в docs/QUICK_REFERENCE.md и в справочном чате:
-  1. Сайт жив: GET /api/health == 200 и status == ok.
+  1. Сайт жив и БД доступна: GET /api/health и /api/ready == 200.
   2. QR-коды работают: /qr/site.svg, /qr/app.svg, /qr/help.svg == 200, валидный SVG.
   3. Страница «Поделиться» /koplietosana == 200.
   4. Демо-доступ корректен: /demo ссылается на /login?demo=<role>, НЕ на /demo-login.
@@ -58,6 +58,12 @@ def main() -> int:
         ok = not isinstance(r, Exception) and r.status_code == 200 and \
             r.json().get("status") == "ok"
         check("health /api/health", ok,
+              "" if ok else f"{getattr(r, 'status_code', r)}")
+
+        r = get(c, "/api/ready")
+        ok = not isinstance(r, Exception) and r.status_code == 200 and \
+            r.json().get("status") == "ready"
+        check("readiness /api/ready", ok,
               "" if ok else f"{getattr(r, 'status_code', r)}")
 
         # 2. QR endpoints

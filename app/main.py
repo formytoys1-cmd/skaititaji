@@ -7,7 +7,10 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -151,7 +154,6 @@ from app.web import render as _render  # noqa: E402
 @app.exception_handler(404)
 async def not_found_handler(request, exc):
     if request.url.path.startswith("/api/"):
-        from fastapi.responses import JSONResponse
         return JSONResponse({"detail": "Not found"}, status_code=404)
     user = None
     try:
@@ -170,6 +172,20 @@ async def not_found_handler(request, exc):
 @app.get("/api/health")
 def api_health():
     return {"status": "ok", "app": settings.app_name, "version": "0.1.0"}
+
+
+@app.get("/api/ready")
+def api_ready():
+    """Readiness probe that verifies the application can reach its database."""
+    try:
+        with _engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(
+            {"status": "not_ready", "dependency": "database"},
+            status_code=503,
+        )
+    return {"status": "ready", "app": settings.app_name, "version": "0.1.0"}
 
 
 @app.get("/api/meter-types")

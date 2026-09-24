@@ -13,7 +13,7 @@ permissions:
   issues: write
 
 env:
-  EXPIRY: "2026-09-18"        # дата истечения free Render Postgres (skaititaji-db-oregon)
+  EXPIRY: "2026-10-24"        # дата истечения временной skaititaji-db-2026
   EXPIRY_WARN_DAYS: "14"      # за сколько дней начинать предупреждать
 
 jobs:
@@ -43,7 +43,7 @@ jobs:
             });
             const dup = existing.data.find(i => i.title === title);
             const body = [
-              `Бесплатная БД Render (**skaititaji-db-oregon**) истекает **${expiry}** — осталось **${days} дн.**`,
+              `Бесплатная БД Render (**skaititaji-db-2026**) истекает **${expiry}** — осталось **${days} дн.**`,
               "",
               "После истечения Render удаляет free-Postgres → **потеря данных**.",
               "",
@@ -70,3 +70,8 @@ jobs:
                 title, body, labels: [label, "monitoring"],
               });
             }
+      - name: Fail after expiry
+        if: ${{ fromJSON(steps.calc.outputs.days_left) < 0 }}
+        run: |
+          echo "::error::Free Render Postgres истёк ${EXPIRY}. Production database must be migrated."
+          exit 1

@@ -12,6 +12,14 @@ def test_app_starts_and_health_ok(client):
     assert "app" in body and "version" in body
 
 
+def test_readiness_checks_database(client):
+    r = client.get("/api/ready")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ready"
+    assert "app" in body and "version" in body
+
+
 def test_meter_types_endpoint(client):
     r = client.get("/api/meter-types")
     assert r.status_code == 200
