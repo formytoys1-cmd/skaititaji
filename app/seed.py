@@ -261,7 +261,7 @@ def ensure_realistic_apartment(
         [("015206", 356.1, "cold_water", 3.4), ("104928", 644.0, "cold_water", 3.4),
          ("724228", 501.5, "cold_water", 3.4), ("797483", 164.2, "cold_water", 3.4)]
         + [("083997", 312.9, "hot_water", 2.1), ("143182", 389.1, "hot_water", 2.1),
-           ("514058", 636.0, "hot_water", 2.1), ("262036", 239.6, "hot_water", 2.1)]
+           ("514058", 636.0, "hot_water", 2.1), ("252036", 239.6, "hot_water", 2.1)]
     )
     ver = date(2029, 3, 18)  # dēr.līdz 18.03.29 со счёта
     for sn, base, tcode, step in spec:

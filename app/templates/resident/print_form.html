@@ -12,6 +12,7 @@
   .print-sheet table { border-collapse: collapse; width: 100%; }
   .print-sheet th, .print-sheet td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 13px; }
   .print-sheet th { background: #f1f5f9; text-align: left; }
+  .print-sheet th.section-heading { background: #e2e8f0; text-align: center; font-size: 14px; }
   .fill-cell { min-width: 90px; }
 </style>
 
@@ -61,15 +62,23 @@
           </tr>
         </thead>
         <tbody>
-          {% for m in card.meters %}
+          {% for group in card.meters|groupby('type.code') %}
           <tr>
-            <td><span aria-hidden="true">{{ m.type.icon }}</span> {{ meter_name(m.type) }}</td>
+            <th colspan="6" class="section-heading">
+              {% set group_type = group.list[0].type %}
+              <span aria-hidden="true">{{ group_type.icon }}</span> {{ meter_name(group_type) }}
+            </th>
+          </tr>
+          {% for m in group.list %}
+          <tr>
+            <td>{{ meter_name(m.type) }}</td>
             <td>{{ m.meter.serial_number }}</td>
             <td>{{ m.meter.verification_due.strftime('%d.%m.%Y') if m.meter.verification_due else '—' }}</td>
             <td class="text-right tabular-nums">{{ '%.3f'|format(m.prev_value) }}</td>
             <td class="text-right tabular-nums">{% if m.current %}{{ '%.3f'|format(m.current.value) }}{% endif %}</td>
             <td class="text-right tabular-nums">{% if m.current and m.current.consumption is not none %}{{ '%.3f'|format(m.current.consumption) }}{% endif %}</td>
           </tr>
+          {% endfor %}
           {% endfor %}
         </tbody>
       </table>
