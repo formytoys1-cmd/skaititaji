@@ -1,7 +1,7 @@
 # Self-test and infrastructure report — 2026-09-30
 
-**Checked:** 2026-09-30 15:22 (Europe/Riga)  
-**Production:** `https://skaititaji.onrender.com`  
+**Checked:** 2026-09-30 15:22 (Europe/Riga)
+**Production:** `https://skaititaji.onrender.com`
 **Repository:** `formytoys1-cmd/skaititaji`, branch `main`
 
 ## Executive summary
