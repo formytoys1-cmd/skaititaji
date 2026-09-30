@@ -1,6 +1,6 @@
 name: db-expiry-watch
-# Напоминание о сроке бесплатной БД Render (free Postgres удаляется по истечении).
-# Работает бесплатно, без секретов — сравнивает текущую дату с фиксированным сроком.
+# Напоминание о сроке удаления истёкшей бесплатной БД Render.
+# Работает бесплатно, без секретов — сравнивает текущую дату с подтверждённым сроком.
 # За EXPIRY_WARN_DAYS дней до даты заводит (без дублей) GitHub Issue.
 # Обновить дату при пересоздании/миграции БД: переменная EXPIRY ниже.
 on:
@@ -13,7 +13,7 @@ permissions:
   issues: write
 
 env:
-  EXPIRY: "2026-10-24"        # дата истечения временной skaititaji-db-2026
+  EXPIRY: "2026-10-02"        # Render сообщил: данные skaititaji-db-oregon удалятся через 2 дня (2026-09-30)
   EXPIRY_WARN_DAYS: "14"      # за сколько дней начинать предупреждать
 
 jobs:
@@ -43,21 +43,19 @@ jobs:
             });
             const dup = existing.data.find(i => i.title === title);
             const body = [
-              `Бесплатная БД Render (**skaititaji-db-2026**) истекает **${expiry}** — осталось **${days} дн.**`,
+              `Истёкшая бесплатная БД Render (**skaititaji-db-oregon**) будет удалена **${expiry}** — осталось **${days} дн.**`,
               "",
-              "После истечения Render удаляет free-Postgres → **потеря данных**.",
+              "По Render Dashboard база приостановлена; после срока Render удалит БД и underlying data → **потеря данных**.",
               "",
               "**Бесплатные варианты (без срока):**",
               "- Neon — https://neon.tech (free Postgres, без истечения)",
               "- Supabase — https://supabase.com",
               "",
               "**План миграции (free → free):**",
-              "1. Создать free-БД у провайдера, получить `DATABASE_URL` (Postgres).",
-              "2. (Опц.) перенести данные: `pg_dump` со старой → `psql` в новую.",
-              "3. В Render Web Service заменить env `DATABASE_URL` на новый.",
-              "4. Деплой: `alembic upgrade head` применится сам (миграции self-healing).",
-              "5. Обновить дату `EXPIRY` в `.github/workflows/db-expiry-watch.yml`",
-              "   (или удалить воркфлоу, если провайдер без срока).",
+              "1. Сначала проверить подключённую к Web Service БД и сохранить источник данных через доступный Render Recovery/backup.",
+              "2. Не переключать `DATABASE_URL`, пока backup не проверен и не подтверждён restore.",
+              "3. Если production продолжает работу на другой БД — отдельно установить её провайдера, состояние и срок.",
+              "4. Назначить владельца миграции и обновить этот workflow только после проверки ресурса в Render.",
             ].join("\n");
             if (dup) {
               await github.rest.issues.createComment({
