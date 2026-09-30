@@ -107,9 +107,8 @@ Responsibility based on the available evidence:
 
 ## Repository and local quality checks
 
-- Local `main` is **10 commits ahead** of `origin/main`, including the newest
-  locally committed report and expiry-workflow correction; none have been
-  published to GitHub.
+- Local `main` contains multiple commits not published to `origin/main`,
+  including the expiry-workflow correction and this report.
 - Therefore recent local changes—including DB readiness and the corrected
   expiry alert—are not in GitHub or production.
 - Full local test suite: **147 passed**.
