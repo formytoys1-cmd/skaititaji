@@ -18,11 +18,12 @@ import sys
 import httpx
 
 API = "https://api.render.com/v1"
+AUTH_SCHEME = "Bearer"
 
 
 def _api(method: str, path: str, key: str, payload: dict | None = None):
     headers = {
-        "Authorization": f"Bearer {key}",
+        "Authorization": f"{AUTH_SCHEME} {key}",
         "Accept": "application/json",
         "User-Agent": "skaititaji-deploy",
     }
