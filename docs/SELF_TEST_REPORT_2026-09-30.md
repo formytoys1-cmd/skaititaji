@@ -107,7 +107,7 @@ Responsibility based on the available evidence:
 
 ## Repository and local quality checks
 
-- Local `main` is **9 commits ahead** of `origin/main`, including the newest
+- Local `main` is **10 commits ahead** of `origin/main`, including the newest
   locally committed report and expiry-workflow correction; none have been
   published to GitHub.
 - Therefore recent local changes—including DB readiness and the corrected
