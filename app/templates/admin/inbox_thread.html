@@ -9,7 +9,7 @@
       <h1 class="text-2xl font-bold">#{{ thread.id }} · {{ thread.title }}</h1>
       <p class="text-slate-500 text-sm">
         {{ thread.scope.value }}
-        {% if thread.priority == 'high' %}· <span class="text-red-500">{{ t('inbox.high_priority') }}</span>{% endif %}
+        {% if thread.priority == 'high' %}· <span class="text-red-700">{{ t('inbox.high_priority') }}</span>{% endif %}
         {% if thread.area %}· {{ t('inbox.zone') }}: {{ thread.area }}{% endif %}
         · {{ t('inbox.created') }} {{ thread.created_at.strftime('%Y-%m-%d %H:%M') }}
       </p>
@@ -152,4 +152,3 @@
 })();
 </script>
 {% endblock %}
-

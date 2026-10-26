@@ -45,7 +45,7 @@ jobs:
       - name: Detect safe changes
         id: diff
         run: |
-          if [ -n "$(git status --porcelain)" ]; then
+          if ! git diff --quiet -- app tests tools; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -62,6 +62,10 @@ jobs:
           title: "🤖 Self-improve: месячные безопасные правки"
           body-path: self_improve_report.md
           labels: self-improve
+          add-paths: |
+            app/**
+            tests/**
+            tools/**
 
       - name: Open issue with risky proposals (human decides)
         if: always()

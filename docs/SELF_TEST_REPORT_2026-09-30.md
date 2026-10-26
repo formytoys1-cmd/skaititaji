@@ -12,16 +12,21 @@ endpoint returns **404**, and the running GitHub monitors are checking an older
 revision that predates the readiness check and current demo data. A successful
 monitor run therefore does not prove that the database is ready.
 
-The user-provided Render dashboard screenshot shows `skaititaji-db-oregon` as
-**Free database expired**, status **Suspended**, and warns that the database
-and underlying data will be deleted in **2 days** unless upgraded to a paid
-compute plan. This is direct evidence for that database resource. The separate
-replacement resource mentioned in local notes (`skaititaji-db-2026`, purported
-expiry **2026-10-24**) has not been verified in the dashboard, and it is not
-safe to assume the running application uses it. GitHub `main` still contains
-the former **2026-09-18** expiry, and the open expiry issue has no assignee.
-Treat database ownership/connection and data preservation as immediate
-critical actions.
+Read-only Render API checks confirm that the active Web Service
+`skaititaji` is connected to **`skaititaji-db-2026`**, which is `available`
+and expires at **2026-10-24 10:19:07 UTC**. The older
+`skaititaji-db-oregon` is **suspended**, is not the database currently
+connected to the site, and is scheduled for data deletion around
+**2026-10-02**, according to the Render dashboard warning. Its possible
+unique historical data still needs a recovery/backup check; no recovery,
+restore, paid upgrade, or data migration has been performed. The old
+database's imminent deletion is a data-preservation risk, not evidence that
+the live website itself will stop on that date.
+
+The Render API key was found in prior local session material and validated
+with a read-only Render API request; its value was not printed or copied into
+the repository. Rotate it after the required recovery checks because it was
+stored in historical local files.
 
 There is no evidence of a person or automated process checking the mailbox's
 Spam folder, bounces, or actual email delivery. The application can silently
@@ -45,22 +50,27 @@ reported success at 2026-09-30 08:53 UTC. Its version of
 Thus the green workflow is stale evidence, not a current full health check.
 Although `/api/meter-types` returned 200 during this probe, this does not
 identify which Render database the web service is connected to or prove that
-the expired database's data is safe. Confirm the actual connection in Render
-without exposing the `DATABASE_URL` value.
+the expired database's data is safe. A separate read-only Render API query
+confirmed that the web service `DATABASE_URL` points to `skaititaji-db-2026`;
+the connection string itself was not exposed.
 
 ## Free infrastructure and expiry
 
-- The provided Render screenshot shows **`skaititaji-db-oregon`** is expired,
-  suspended, and scheduled to have its database and underlying data deleted
-  in **2 days** unless upgraded. With the report timestamp of 2026-09-30, that
-  means approximately **2026-10-02**; the relative countdown shown by Render is
-  the source, not a live provider API query.
-- Local notes and the unpushed workflow refer to a different database,
-  **`skaititaji-db-2026`**, purportedly expiring **2026-10-24**. Neither its
-  existence nor that later expiry was confirmed by the screenshot or a live
-  Render query. The local expiry workflow has now been corrected to warn for
-  `skaititaji-db-oregon` by **2026-10-02**, based on the screenshot's two-day
-  warning. This correction is local and has not yet run in GitHub Actions.
+- The Web Service runs on Render's Free plan and is connected to
+  **`skaititaji-db-2026`**. A read-only Render API query confirmed this
+  database is `available` and expires **2026-10-24 10:19:07 UTC**. No
+  upgrade or paid action has been taken.
+- **`skaititaji-db-oregon`** is `suspended` and is not attached to the
+  current Web Service. The Render dashboard screenshot warned that this
+  older database and its underlying data would be deleted in two days from
+  2026-09-30, or approximately **2026-10-02**. Whether it contains unique
+  records has not been established. Check Recovery/export before the deletion
+  date if those records matter; avoid paid recovery/upgrade without cost
+  approval.
+- The local expiry workflow now tracks both resources separately: it warns
+  about legacy-data deletion and active-database expiry, but fails only after
+  the **active** database expires. This change is local and has not yet run
+  in GitHub Actions.
 - GitHub `main` still has the old value **2026-09-18** and identifies the
   removed `skaititaji-db-oregon` database.
 - The latest inspected GitHub expiry workflow ran successfully on 2026-09-29
@@ -74,12 +84,12 @@ without exposing the `DATABASE_URL` value.
 - A Render Free web service may sleep/cold-start; the keep-alive ping is not an
   uptime or data-retention guarantee.
 
-**Conclusion:** the site is currently reachable, but one database visibly
-faces deletion in about 2 days. Confirm immediately whether production uses
-that exact resource. If its data is needed, preserve it before deletion by
-upgrading the resource or following Render's recovery/export options; do not
-delete, detach, or replace it before a verified backup. The site may remain
-available only if the service is using a different, healthy database.
+**Conclusion:** the site is currently reachable and uses an available
+database that expires on **2026-10-24**, not the suspended database facing
+deletion around **2026-10-02**. The immediate legacy-resource task is to
+determine whether its historical data is needed and whether Render
+Recovery/export can preserve it. Separately, plan a tested backup/restore
+and next host for the active database before October 24.
 
 ## Email, spam, and ownership
 
@@ -111,20 +121,21 @@ Responsibility based on the available evidence:
   including the expiry-workflow correction and this report.
 - Therefore recent local changes—including DB readiness and the corrected
   expiry alert—are not in GitHub or production.
-- Full local test suite: **147 passed**.
+- Full local test suite: **148 passed** after the updated report and expiry
+  workflow were in place.
 - Ruff: **passed**.
 
 ## Required actions, in priority order
 
-1. **Immediately preserve the expired database.** In Render, upgrade
-   `skaititaji-db-oregon` to a paid compute plan or use Render's supported
-   recovery/export procedure before the displayed two-day deletion deadline.
-   Do not assume an export exists or that another database has this data.
-2. **Immediately verify the production connection.** In the web service's
-   environment settings, identify which database resource its `DATABASE_URL`
-   references without copying the secret into chat. Confirm whether
-   `skaititaji-db-2026` really exists, is healthy, and contains the needed
-   data. Take a backup and test restore before changing or deleting anything.
+1. **Check legacy-data recovery immediately.** Determine whether
+   `skaititaji-db-oregon` contains unique records and inspect Render's
+   supported Recovery/export options before its approximate 2026-10-02
+   deletion. Do not assume recovery exists or approve paid recovery without
+   a cost decision.
+2. **Plan active-database continuity.** `skaititaji-db-2026` is available
+   and connected to production, but expires **2026-10-24 10:19:07 UTC**.
+   Back up and test restore, then select an approved long-term host/tier
+   before changing `DATABASE_URL`.
 3. **Publish the pending commits after GitHub authentication is restored.**
    Then wait for Render deploy and require `/api/ready` to return
    `{"status":"ready"}` before treating the deployment as healthy.

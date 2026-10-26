@@ -36,6 +36,18 @@
 
 ## Ручной запуск
 
+Контролёр не читает веб-инбокс и не исполняет произвольные задания модератора:
+он запускает фиксированные проверки раз в месяц. Успешное создание Issue в
+инбокс-мосте не является запуском этого контролёра.
+
+Проверка запуска 01.10.2026: baseline pytest/ruff прошёл, безопасных правок не
+было, но workflow пытался открыть PR из-за сгенерированного отчёта и упал с
+`GitHub Actions is not permitted to create or approve pull requests`.
+Теперь обнаружение правок учитывает только tracked diff в `app`, `tests`, `tools`,
+а отчёт/heartbeat остаются артефактами и сами по себе PR не вызывают. Для PR
+с реальными исправлениями всё ещё требуется разрешение репозитория
+Settings → Actions → General → Allow GitHub Actions to create and approve pull requests.
+
 Actions → **self-improve** → Run workflow, либо локально:
 
 ```bash

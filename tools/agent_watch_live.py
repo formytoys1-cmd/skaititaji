@@ -9,8 +9,8 @@
 Механика «пробуждения»: агент запускает этот скрипт как фоновую команду и
 завершает свой ход. Когда пользователь пишет в /admin/inbox, скрипт находит
 это и завершается — среда уведомляет агента о завершении фоновой команды, что
-запускает новый ход. Агент обрабатывает указание, отвечает через agent-API и
-снова запускает сторожа. Так получается интерактивный цикл.
+может возобновить работающую сессию. После закрытия среды сессии такой
+запуск не гарантирован; это не постоянный облачный исполнитель.
 
 Окружение:
   SKAIT_BASE_URL    базовый URL (по умолчанию https://skaititaji.onrender.com)
@@ -45,8 +45,11 @@ def awaiting_threads(client: httpx.Client) -> list[dict]:
     """Треды, где последнее слово за модератором и тред активен."""
     r = client.get("/agent/api/threads", headers=_headers(), timeout=30)
     r.raise_for_status()
+    threads = r.json()["threads"]
+    if not isinstance(threads, list):
+        raise ValueError("Agent API threads must be a list")
     out = []
-    for t in r.json().get("threads", []):
+    for t in threads:
         if t.get("last_author") == "moderator" and t.get("status") not in CLOSED:
             out.append(t)
     return out
@@ -72,17 +75,32 @@ def main() -> int:
         while True:
             try:
                 pending = awaiting_threads(client)
-            except Exception as e:  # сеть/холодный старт Render — не падаем
+            except httpx.HTTPStatusError as e:
                 print(f"[watch-live] опрос не удался: {e}", flush=True)
-                pending = []
+                if 400 <= e.response.status_code < 500:
+                    return 1
+                if MAX_WAIT and (time.time() - started) > MAX_WAIT:
+                    return 1
+                time.sleep(POLL)
+                continue
+            except httpx.RequestError as e:
+                print(f"[watch-live] ошибка сети: {e}", flush=True)
+                if MAX_WAIT and (time.time() - started) > MAX_WAIT:
+                    return 1
+                time.sleep(POLL)
+                continue
+            except (ValueError, KeyError) as e:
+                print(f"[watch-live] неверный ответ API: {e}", flush=True)
+                return 1
 
             if pending:
                 details = []
                 for t in pending:
                     try:
                         details.append(thread_detail(client, t["id"]))
-                    except Exception as e:
-                        details.append({"thread": t, "error": str(e)})
+                    except (httpx.HTTPError, ValueError) as e:
+                        print(f"[watch-live] тред {t['id']} не прочитан: {e}", flush=True)
+                        return 1
                 print("=== НОВОЕ СООБЩЕНИЕ МОДЕРАТОРА (нужен ответ агента) ===",
                       flush=True)
                 print(json.dumps({"count": len(details), "threads": details},

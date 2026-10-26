@@ -64,7 +64,7 @@
               <div class="font-medium truncate">#{{ r.thread.id }} · {{ r.thread.title }}</div>
               <div class="text-xs text-slate-600 truncate">
                 {{ r.thread.scope.value }}
-                {% if r.thread.priority == 'high' %}· <span class="text-red-500">{{ t('inbox.high_priority') }}</span>{% endif %}
+                {% if r.thread.priority == 'high' %}· <span class="text-red-700">{{ t('inbox.high_priority') }}</span>{% endif %}
                 {% if r.thread.area %}· {{ r.thread.area }}{% endif %}
                 · {{ r.count }} {{ t('inbox.msg_count') }}
                 {% if r.attachments %}· 📎 {{ r.attachments }}{% endif %}
@@ -83,4 +83,3 @@
   </div>
 </section>
 {% endblock %}
-

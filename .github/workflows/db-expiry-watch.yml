@@ -1,8 +1,6 @@
 name: db-expiry-watch
-# Напоминание о сроке удаления истёкшей бесплатной БД Render.
-# Работает бесплатно, без секретов — сравнивает текущую дату с подтверждённым сроком.
-# За EXPIRY_WARN_DAYS дней до даты заводит (без дублей) GitHub Issue.
-# Обновить дату при пересоздании/миграции БД: переменная EXPIRY ниже.
+# Отдельно отслеживает срок активной БД сайта и удаление старой suspended БД.
+# Сроки подтверждены через Render API 2026-09-30; обновлять после смены ресурсов.
 on:
   schedule:
     - cron: "17 6 * * *"    # ежедневно 06:17 UTC
@@ -13,28 +11,33 @@ permissions:
   issues: write
 
 env:
-  EXPIRY: "2026-10-02"        # Render сообщил: данные skaititaji-db-oregon удалятся через 2 дня (2026-09-30)
+  ACTIVE_DB_EXPIRY: "2026-10-24"  # skaititaji-db-2026; подключена к Web Service
+  LEGACY_DATA_DELETE: "2026-10-02" # skaititaji-db-oregon; suspended, дата по предупреждению Render
   EXPIRY_WARN_DAYS: "14"      # за сколько дней начинать предупреждать
 
 jobs:
   watch:
     runs-on: ubuntu-latest
     steps:
-      - name: Compute days left
+      - name: Compute database deadlines
         id: calc
         run: |
           today=$(date -u +%s)
-          exp=$(date -u -d "${EXPIRY}" +%s)
-          days=$(( (exp - today) / 86400 ))
-          echo "days_left=$days" >> "$GITHUB_OUTPUT"
-          echo "Free Render Postgres истекает $EXPIRY — осталось $days дн."
+          active_exp=$(date -u -d "${ACTIVE_DB_EXPIRY}" +%s)
+          legacy_exp=$(date -u -d "${LEGACY_DATA_DELETE}" +%s)
+          active_days=$(( (active_exp - today) / 86400 ))
+          legacy_days=$(( (legacy_exp - today) / 86400 ))
+          echo "active_days=$active_days" >> "$GITHUB_OUTPUT"
+          echo "legacy_days=$legacy_days" >> "$GITHUB_OUTPUT"
+          echo "Active Render Postgres expires ${ACTIVE_DB_EXPIRY} — ${active_days} days left."
+          echo "Suspended legacy database data deletion ${LEGACY_DATA_DELETE} — ${legacy_days} days left."
       - name: Warn via issue if close
-        if: ${{ fromJSON(steps.calc.outputs.days_left) <= fromJSON(env.EXPIRY_WARN_DAYS) }}
+        if: ${{ (fromJSON(steps.calc.outputs.active_days) >= 0 && fromJSON(steps.calc.outputs.active_days) <= fromJSON(env.EXPIRY_WARN_DAYS)) || (fromJSON(steps.calc.outputs.legacy_days) >= 0 && fromJSON(steps.calc.outputs.legacy_days) <= fromJSON(env.EXPIRY_WARN_DAYS)) }}
         uses: actions/github-script@v7
         with:
           script: |
-            const days = Number("${{ steps.calc.outputs.days_left }}");
-            const expiry = process.env.EXPIRY;
+            const activeDays = Number("${{ steps.calc.outputs.active_days }}");
+            const legacyDays = Number("${{ steps.calc.outputs.legacy_days }}");
             const label = "infra";
             const title = "⏳ Free Render Postgres истекает — нужен план миграции";
             const existing = await github.rest.issues.listForRepo({
@@ -43,22 +46,16 @@ jobs:
             });
             const dup = existing.data.find(i => i.title === title);
             const body = [
-              `Истёкшая бесплатная БД Render (**skaititaji-db-oregon**) будет удалена **${expiry}** — осталось **${days} дн.**`,
+              `Активная БД сайта: **skaititaji-db-2026** (Render status: available), подключена к Web Service; истекает **${process.env.ACTIVE_DB_EXPIRY}** — осталось **${activeDays} дн.**`,
               "",
-              "По Render Dashboard база приостановлена; после срока Render удалит БД и underlying data → **потеря данных**.",
+              `Старая БД **skaititaji-db-oregon** (suspended, к сайту не подключена) будет удалена ориентировочно **${process.env.LEGACY_DATA_DELETE}** — осталось **${legacyDays} дн.**`,
               "",
-              "**Бесплатные варианты (без срока):**",
-              "- Neon — https://neon.tech (free Postgres, без истечения)",
-              "- Supabase — https://supabase.com",
+              "Если нужны данные старой БД, проверьте Recovery/экспорт до удаления. Не переводите ресурс на платный план без согласования стоимости.",
               "",
-              "**План миграции (free → free):**",
-              "1. Сначала проверить подключённую к Web Service БД и сохранить источник данных через доступный Render Recovery/backup.",
-              "2. Не переключать `DATABASE_URL`, пока backup не проверен и не подтверждён restore.",
-              "3. Если production продолжает работу на другой БД — отдельно установить её провайдера, состояние и срок.",
-              "4. Назначить владельца миграции и обновить этот workflow только после проверки ресурса в Render.",
+              "Перед датой истечения активной БД требуется проверить backup/restore и выбрать следующий тариф/провайдера. Не менять `DATABASE_URL` до подтверждённого восстановления.",
             ].join("\n");
             if (dup) {
-              await github.rest.issues.createComment({
+              await github.rest.issues.update({
                 owner: context.repo.owner, repo: context.repo.repo,
                 issue_number: dup.number, body,
               });
@@ -68,8 +65,8 @@ jobs:
                 title, body, labels: [label, "monitoring"],
               });
             }
-      - name: Fail after expiry
-        if: ${{ fromJSON(steps.calc.outputs.days_left) < 0 }}
+      - name: Fail after active database expiry
+        if: ${{ fromJSON(steps.calc.outputs.active_days) < 0 }}
         run: |
-          echo "::error::Free Render Postgres истёк ${EXPIRY}. Production database must be migrated."
+          echo "::error::Active Render Postgres expired ${ACTIVE_DB_EXPIRY}. Production database must be migrated."
           exit 1

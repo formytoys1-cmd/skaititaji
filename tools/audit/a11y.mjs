@@ -31,14 +31,31 @@ const PAGES = [
   { url: '/koplietosana', name: 'share-qr' },
   { url: '/this-page-does-not-exist', name: '404' },
   { url: '/registreties', name: 'register' },
-  { url: '/demo-login?role=resident', name: 'resident-dashboard' },
-  { url: '/dzivoklis/vesture', name: 'resident-history' },
-  { url: '/dzivoklis/druka', name: 'resident-print' },
-  { url: '/demo-login?role=manager', name: 'manager-dashboard' },
-  { url: '/parvalde/objekti', name: 'mgr-buildings' },
-  { url: '/demo-login?role=admin', name: 'admin-dashboard' },
-  { url: '/admin/inbox', name: 'admin-console' },
+  { url: '/dzivoklis', name: 'resident-dashboard', role: 'resident' },
+  { url: '/dzivoklis/vesture', name: 'resident-history', role: 'resident' },
+  { url: '/dzivoklis/druka', name: 'resident-print', role: 'resident' },
+  { url: '/parvalde', name: 'manager-dashboard', role: 'manager' },
+  { url: '/parvalde/objekti', name: 'mgr-buildings', role: 'manager' },
+  { url: '/admin', name: 'admin-dashboard', role: 'admin' },
+  { url: '/admin/inbox', name: 'admin-console', role: 'admin' },
 ];
+
+async function signInDemo(page, role) {
+  await page.context().clearCookies();
+  await page.goto(`${BASE}/login?demo=${role}`, { waitUntil: 'networkidle' });
+  await page.locator('form[action="/login"] button[type="submit"]').click();
+  await page.waitForURL((url) => url.pathname !== '/login');
+}
+
+async function auditCurrentPage(page) {
+  await page.addScriptTag({ url: AXE });
+  return page.evaluate(async (tags) => {
+    const r = await window.axe.run(document, { runOnly: tags });
+    return r.violations.map((v) => ({
+      id: v.id, impact: v.impact, count: v.nodes.length, help: v.help,
+    }));
+  }, TAGS);
+}
 
 async function launch() {
   // На некоторых окружениях бандл-Chromium несовместим — фолбэк на системный Chrome.
@@ -57,16 +74,15 @@ async function run() {
 
   let totalSerious = 0;
   const report = [];
+  let activeRole = null;
 
   for (const p of PAGES) {
+    if (p.role && p.role !== activeRole) {
+      await signInDemo(page, p.role);
+      activeRole = p.role;
+    }
     await page.goto(BASE + p.url, { waitUntil: 'networkidle' });
-    await page.addScriptTag({ url: AXE });
-    const res = await page.evaluate(async (tags) => {
-      const r = await window.axe.run(document, { runOnly: tags });
-      return r.violations.map((v) => ({
-        id: v.id, impact: v.impact, count: v.nodes.length, help: v.help,
-      }));
-    }, TAGS);
+    const res = await auditCurrentPage(page);
 
     const serious = res.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     totalSerious += serious.reduce((s, v) => s + v.count, 0);
@@ -76,6 +92,29 @@ async function run() {
     console.log(`${mark} ${p.name.padEnd(20)} ${p.url}`);
     for (const v of res) {
       console.log(`    [${v.impact}] ${v.id} × ${v.count} — ${v.help}`);
+    }
+
+    if (p.name === 'admin-console') {
+      const threadHref = await page.locator('a[href^="/admin/inbox/"]').first()
+        .getAttribute('href').catch(() => null);
+      if (threadHref) {
+        await page.goto(BASE + threadHref, { waitUntil: 'networkidle' });
+        const threadViolations = await auditCurrentPage(page);
+        const threadSerious = threadViolations.filter(
+          (v) => v.impact === 'serious' || v.impact === 'critical',
+        );
+        totalSerious += threadSerious.reduce((s, v) => s + v.count, 0);
+        report.push({
+          page: 'admin-console-thread',
+          url: threadHref,
+          violations: threadViolations,
+        });
+        const threadMark = threadSerious.length === 0 ? '✓' : '✗';
+        console.log(`${threadMark} ${'admin-console-thread'.padEnd(20)} ${threadHref}`);
+        for (const v of threadViolations) {
+          console.log(`    [${v.impact}] ${v.id} × ${v.count} — ${v.help}`);
+        }
+      }
     }
   }
 
