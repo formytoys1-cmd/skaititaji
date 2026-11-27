@@ -71,18 +71,20 @@ if ! g merge -q --ff-only origin/main >>"$LOG" 2>&1 \
   log "❌ $BRANCH не сливается с main без конфликта — нужен живой агент"
   exit 0
 fi
-# Относительный .venv внутри рабочей копии: Copilot CLI не просит доступ к чужим путям.
-[ -e "$WORK/.venv" ] || ln -s "$ROOT/.venv" "$WORK/.venv"
+# Python для агента — голая команда python из venv проекта (первым в PATH): путь
+# .venv/bin/python ведёт в /Library/Frameworks/... и Copilot CLI отклоняет его как чужой.
+export VIRTUAL_ENV="$ROOT/.venv"
+export PATH="$ROOT/.venv/bin:$PATH"
 
 PROMPT="Ты — дежурный агент проекта Skaitītāji: сайт подачи показаний счётчиков воды в Латвии (FastAPI + SQLModel + Jinja2), продакшен https://skaititaji.onrender.com. Пользователя рядом нет: в чате ничего не спрашивай, все вопросы задавай в тред консоли.
-Рабочая копия: $WORK, ветка $BRANCH (уже синхронизирована с origin/main). Python: .venv/bin/python. Сначала прочитай README.md и docs/QUICK_REFERENCE.md (раздел «Консоль модератора»).
+Рабочая копия: $WORK, ветка $BRANCH (уже синхронизирована с origin/main). Python: команда python (venv проекта уже первый в PATH, путь к интерпретатору не пиши). Сначала прочитай README.md и docs/QUICK_REFERENCE.md (раздел «Консоль модератора»).
 Запросы модератора — треды консоли /admin/inbox. Обработай ТОЛЬКО треды: $IDS. Команды (ключ уже в окружении):
-  .venv/bin/python -m tools.agent_remote show <id> — вся переписка; вложения: pull <att_id> <путь>;
-  .venv/bin/python -m tools.agent_remote review <id> \"текст\" — ответ и статус «на проверку»;
-  .venv/bin/python -m tools.agent_remote ask <id> \"вопрос\" — уточнение у модератора.
+  python -m tools.agent_remote show <id> — вся переписка; вложения: pull <att_id> <путь>;
+  python -m tools.agent_remote review <id> \"текст\" — ответ и статус «на проверку»;
+  python -m tools.agent_remote ask <id> \"вопрос\" — уточнение у модератора.
 Для каждого треда:
 1) Прочитай всю переписку и вложения. Отвечай на последнее сообщение модератора с учётом всего треда.
-2) Если нужна доработка сайта и задача понятна — внеси изменения в коде этой рабочей копии, добавь или обнови тесты, прогони .venv/bin/python -m pytest -q и .venv/bin/python -m ruff check . и закоммить в $BRANCH (conventional commits, например feat(ui): ...). git push не делай и main не трогай: после тебя обёртка сама отправит ветку и запустит automerge с гейтами (тесты, a11y, PWA) → main → деплой Render. Затем review <id> с описанием: что сделано, какие файлы, что проверить на сайте; изменения появятся примерно через 20 минут, если гейты пройдут.
+2) Если нужна доработка сайта и задача понятна — внеси изменения в коде этой рабочей копии, добавь или обнови тесты, прогони python -m pytest -q и python -m ruff check . и закоммить в $BRANCH (conventional commits, например feat(ui): ...). git push не делай и main не трогай: после тебя обёртка сама отправит ветку и запустит automerge с гейтами (тесты, a11y, PWA) → main → деплой Render. Затем review <id> с описанием: что сделано, какие файлы, что проверить на сайте; изменения появятся примерно через 20 минут, если гейты пройдут.
 3) Если запрос — вопрос без изменений кода, ответь по сути через review <id>.
 4) Если задача неясна или требует решения владельца (деньги, платные тарифы, удаление данных, секреты, продакшен-БД, DNS, Render) — не делай её, задай конкретный вопрос через ask <id>.
 Запреты: не выводи и не коммить секреты (каталог data/, ключи, токены); не меняй Render, базу данных и DNS; не включай платное; не удаляй данные; не делай force-push; не трогай другие треды. Не пиши, что изменение уже на сайте — оно появится только после automerge. Отвечай по-русски, коротко и по делу. В конце выведи краткий отчёт."
@@ -96,11 +98,8 @@ log "запускаю headless Copilot ($COPILOT_GH_HOST) для тредов $I
 OUT="$(mktemp)"
 trap 'rm -f "$LOCK" "$OUT"' EXIT
 # --name: отдельная сессия в списке чатов; --max-ai-credits: потолок расхода на проход;
-# --add-dir: .venv рабочей копии — ссылка на .venv основного проекта, без доступа CLI
-#   считает её чужим путём и отклоняет запуск python («no one to approve shell path»);
 # --deny-tool: ветку отправляет только обёртка (после гейтов automerge), не агент.
 ( cd "$WORK" && exec "$COPILOT" -p "$PROMPT" --allow-all-tools --no-ask-user \
-    --add-dir="$ROOT/.venv" \
     --deny-tool='shell(git push)' \
     --name "🤖 Дежурный агент Skaitītāji $(date '+%d.%m %H:%M')" \
     --max-ai-credits "${DUTY_MAX_CREDITS:-80}" ) > "$OUT" 2>&1 &
