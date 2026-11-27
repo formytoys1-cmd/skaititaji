@@ -96,8 +96,11 @@ log "запускаю headless Copilot ($COPILOT_GH_HOST) для тредов $I
 OUT="$(mktemp)"
 trap 'rm -f "$LOCK" "$OUT"' EXIT
 # --name: отдельная сессия в списке чатов; --max-ai-credits: потолок расхода на проход;
+# --add-dir: .venv рабочей копии — ссылка на .venv основного проекта, без доступа CLI
+#   считает её чужим путём и отклоняет запуск python («no one to approve shell path»);
 # --deny-tool: ветку отправляет только обёртка (после гейтов automerge), не агент.
 ( cd "$WORK" && exec "$COPILOT" -p "$PROMPT" --allow-all-tools --no-ask-user \
+    --add-dir="$ROOT/.venv" \
     --deny-tool='shell(git push)' \
     --name "🤖 Дежурный агент Skaitītāji $(date '+%d.%m %H:%M')" \
     --max-ai-credits "${DUTY_MAX_CREDITS:-80}" ) > "$OUT" 2>&1 &
@@ -107,6 +110,7 @@ CPID=$!
 WPID=$!
 wait "$CPID" 2>/dev/null
 kill "$WPID" 2>/dev/null
+wait "$WPID" 2>/dev/null
 cat "$OUT" >> "$LOG"
 if grep -q -i -E 'Authentication token found but could not be validated|No authentication information|not authenticated|account was suspended' "$OUT"; then
   log "❌ Copilot CLI не авторизован на $COPILOT_GH_HOST — нужен вход: COPILOT_HOME=$COPILOT_HOME copilot login --host https://$COPILOT_GH_HOST"
