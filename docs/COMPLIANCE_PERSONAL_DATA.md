@@ -1,7 +1,7 @@
 # Personas datu apstrādes politika (GDPR-001)
 
 Šis dokuments apraksta personas datu apstrādi platformā Skaitītāji un ir
-minimāla apstrādes reģistra versija (pēc analoģijas ar ds-riga reģistru).
+minimāla apstrādes reģistra versija (VDAR 30. pants).
 
 ## 1. Apstrādes reģistrs (Article 30)
 

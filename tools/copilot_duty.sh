@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Skaitītāji — дежурный агент 24/7 через GitHub Copilot CLI (headless), по образцу DS «Rīga».
+# Skaitītāji — дежурный агент 24/7 через GitHub Copilot CLI (headless).
 # launchd (deploy_extras/launchd/lv.skaititaji.copilotduty.plist) запускает его каждые 3 мин.
 # Открытый VS Code не нужен. Порядок прохода:
 #   1. tools/copilot_duty.py дёшево проверяет консоль. Нет запросов — выход, AI-кредиты не тратятся.
@@ -18,7 +18,10 @@ LOCK="$ROOT/data/copilot_duty.lock"
 PY="$ROOT/.venv/bin/python"
 GH="$(command -v gh || echo /opt/homebrew/bin/gh)"
 COPILOT="$(command -v copilot || echo /opt/homebrew/bin/copilot)"
-# Copilot — корпоративный, как в DS «Rīga»: copilot login --host https://luminor.ghe.com
+# Собственный Copilot CLI проекта: настройки, вход и история сессий — в data/copilot-home
+# (вне git), отдельно от других проектов на этом Mac. Вход один раз:
+#   COPILOT_HOME=<проект>/data/copilot-home copilot login --host https://luminor.ghe.com
+export COPILOT_HOME="${DUTY_COPILOT_HOME:-$ROOT/data/copilot-home}"
 export COPILOT_GH_HOST="${COPILOT_GH_HOST:-luminor.ghe.com}"
 # Код — на github.com под formytoys1-cmd; вход gh хранится в data/gh-formytoys (вне git).
 export GH_CONFIG_DIR="${DUTY_GH_CONFIG_DIR:-$ROOT/data/gh-formytoys}"
@@ -30,6 +33,7 @@ if [ -z "${AGENT_API_KEY:-}" ]; then
 fi
 
 mkdir -p "$ROOT/data"
+mkdir -p "$COPILOT_HOME" && chmod 700 "$COPILOT_HOME"
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG"; }
 g() { git -C "$WORK" -c credential.helper= -c "credential.helper=!$GH auth git-credential" "$@"; }
 
@@ -91,8 +95,10 @@ fi
 log "запускаю headless Copilot ($COPILOT_GH_HOST) для тредов $IDS"
 OUT="$(mktemp)"
 trap 'rm -f "$LOCK" "$OUT"' EXIT
-# --name: отдельная сессия в списке чатов VS Code; --max-ai-credits: потолок расхода на проход.
+# --name: отдельная сессия в списке чатов; --max-ai-credits: потолок расхода на проход;
+# --deny-tool: ветку отправляет только обёртка (после гейтов automerge), не агент.
 ( cd "$WORK" && exec "$COPILOT" -p "$PROMPT" --allow-all-tools --no-ask-user \
+    --deny-tool='shell(git push)' \
     --name "🤖 Дежурный агент Skaitītāji $(date '+%d.%m %H:%M')" \
     --max-ai-credits "${DUTY_MAX_CREDITS:-80}" ) > "$OUT" 2>&1 &
 CPID=$!
@@ -103,7 +109,9 @@ wait "$CPID" 2>/dev/null
 kill "$WPID" 2>/dev/null
 cat "$OUT" >> "$LOG"
 if grep -q -i -E 'Authentication token found but could not be validated|No authentication information|not authenticated|account was suspended' "$OUT"; then
-  log "❌ Copilot CLI не авторизован на $COPILOT_GH_HOST — нужен вход: copilot login --host https://$COPILOT_GH_HOST"
+  log "❌ Copilot CLI не авторизован на $COPILOT_GH_HOST — нужен вход: COPILOT_HOME=$COPILOT_HOME copilot login --host https://$COPILOT_GH_HOST"
+  # Неудачный вход не считается попыткой: после входа запросы обработаются заново.
+  rm -f "$ROOT/data/copilot_duty_state.json"
   exit 0
 fi
 

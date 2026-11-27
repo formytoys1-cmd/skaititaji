@@ -114,7 +114,7 @@ QR «живые» — их отдаёт само приложение, поэт�
 не запускают эту сессию VS Code. Живой ответ требует активной сессии и запущенного
 `tools/watch_start.sh`; watcher действует только пока среда сессии работает.
 
-**Дежурный агент 24/7 — Copilot CLI headless, как в DS «Rīga»** (`tools/copilot_duty.sh`):
+**Дежурный агент 24/7 — Copilot CLI headless** (`tools/copilot_duty.sh`):
 - launchd `lv.skaititaji.copilotduty` раз в 3 мин дёшево проверяет консоль
   (`tools/copilot_duty.py`). Нет ждущих тредов — выход за доли секунды, AI-кредиты
   не тратятся. VS Code не нужен, нужен включённый Mac, который не спит.
@@ -127,11 +127,16 @@ QR «живые» — их отдаёт само приложение, поэт�
   `agent/console`. Обёртка пушит ветку и запускает `automerge`: гейты → `main` → Render.
 - Защита кредитов: один и тот же запрос — не больше 2 попыток
   (`data/copilot_duty_state.json`), потолок `--max-ai-credits 80`, тайм-аут 25 мин.
-- Вход: Copilot — `copilot login --host https://luminor.ghe.com` (общий с DS «Rīga»);
-  push в github.com — `gh` под `formytoys1-cmd` в `data/gh-formytoys` (вне git).
-- Установка (один раз, в Терминале):
-  `cp deploy_extras/launchd/lv.skaititaji.copilotduty.plist ~/Library/LaunchAgents/ &&
-  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lv.skaititaji.copilotduty.plist`
+  Агенту запрещён `git push` (`--deny-tool`) — ветку отправляет только обёртка.
+- Свой Copilot CLI проекта: настройки, вход и история — в `data/copilot-home`
+  (`COPILOT_HOME`, вне git), отдельно от других проектов на этом Mac.
+  Вход один раз, в Терминале:
+  `COPILOT_HOME=~/VSCODE_PROJECTS/Web_Skaititaju_nodoshana/data/copilot-home copilot login --host https://luminor.ghe.com`
+- Push в github.com — `gh` под `formytoys1-cmd` в `data/gh-formytoys` (вне git).
+- Установка (один раз, в Терминале, из корня проекта):
+  `cp deploy_extras/launchd/lv.skaititaji.*.plist ~/Library/LaunchAgents/ &&
+  for p in copilotduty stayawake; do launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lv.skaititaji.$p.plist; done`
+  (`lv.skaititaji.stayawake` — `caffeinate -s`: Mac не засыпает при питании от сети).
 - Журнал: `data/copilot_duty.log`; проверка без запуска Copilot:
   `DUTY_DRY_RUN=1 bash tools/copilot_duty.sh`.
 
