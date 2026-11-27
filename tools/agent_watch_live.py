@@ -18,12 +18,16 @@
   FB_POLL_INTERVAL  интервал опроса, сек (по умолчанию 20)
   FB_MAX_WAIT       макс. ожидание, сек (0 = бесконечно; по умолчанию 0)
   FB_HEARTBEAT      печатать строку «жив» каждые N сек (0 = выкл; по умолч. 300)
+  FB_PRESENCE_FILE  файл присутствия: обновляется при каждом опросе, чтобы
+                    дежурный Copilot CLI (tools/copilot_duty.sh) не дублировал
+                    живую сессию (по умолчанию data/agent_presence)
 """
 from __future__ import annotations
 
 import json
 import os
 import time
+from pathlib import Path
 
 import httpx
 
@@ -32,6 +36,10 @@ API_KEY = os.getenv("AGENT_API_KEY", "")
 POLL = float(os.getenv("FB_POLL_INTERVAL", "20"))
 MAX_WAIT = float(os.getenv("FB_MAX_WAIT", "0"))
 HEARTBEAT = float(os.getenv("FB_HEARTBEAT", "300"))
+PRESENCE_FILE = os.getenv(
+    "FB_PRESENCE_FILE",
+    str(Path(__file__).resolve().parent.parent / "data" / "agent_presence"),
+)
 
 # Статусы, в которых тред НЕ ждёт агента (закрыт/отклонён).
 CLOSED = {"done", "rejected"}
@@ -39,6 +47,15 @@ CLOSED = {"done", "rejected"}
 
 def _headers() -> dict:
     return {"X-Agent-Key": API_KEY}
+
+
+def touch_presence() -> None:
+    try:
+        path = Path(PRESENCE_FILE)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    except OSError:
+        pass
 
 
 def awaiting_threads(client: httpx.Client) -> list[dict]:
@@ -93,6 +110,7 @@ def main() -> int:
                 print(f"[watch-live] неверный ответ API: {e}", flush=True)
                 return 1
 
+            touch_presence()
             if pending:
                 details = []
                 for t in pending:
